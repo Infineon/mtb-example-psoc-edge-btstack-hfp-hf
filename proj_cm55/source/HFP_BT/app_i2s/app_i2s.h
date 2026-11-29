@@ -79,6 +79,20 @@ extern "C" {
 /* Number of I2S TX transactions per audio frame */
 #define NUM_I2S_BUFFERS_IN_AUDIO_FRAME   (FRAME_SIZE / HW_FIFO_SIZE)
 
+/* TDM resources used for I2S playback; KIT_PSE846_EVAL_EPC2 uses TDM
+ * controller 1, other kits use TDM controller 0 */
+#if defined(TARGET_APP_KIT_PSE846_EVAL_EPC2)
+#define I2S_TDM_STRUCT                   (TDM_STRUCT1)
+#define I2S_TDM_TX                       (TDM_STRUCT1_TX)
+#define I2S_TDM_TX_IRQ                   (tdm_0_interrupts_tx_1_IRQn)
+#define I2S_TDM_CONFIG                   (CYBSP_TDM_CONTROLLER_1_config)
+#else
+#define I2S_TDM_STRUCT                   (TDM_STRUCT0)
+#define I2S_TDM_TX                       (TDM_STRUCT0_TX)
+#define I2S_TDM_TX_IRQ                   (tdm_0_interrupts_tx_0_IRQn)
+#define I2S_TDM_CONFIG                   (CYBSP_TDM_CONTROLLER_0_config)
+#endif
+
 /* I2S interrupt priority */
 #define I2S_ISR_PRIORITY                 (2U)
 

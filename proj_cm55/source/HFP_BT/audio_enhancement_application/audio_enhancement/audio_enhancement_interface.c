@@ -58,8 +58,8 @@
 *******************************************************************************/
 volatile bool ae_toggle_flag;
 
-int16_t output_buffer_temp[240];
-int16_t output_buffer_temp2[240];
+int16_t output_buffer_temp[320];
+int16_t output_buffer_temp2[320];
 int16_t debug_output_buffer[22*160];
 volatile uint8_t entry_tracker = 0 ,afe_ping_pong = 0, frame_counter = 0;
 
@@ -177,7 +177,7 @@ int ae_interface_init(int channels)
 
 int ae_interface_feed(void* audio_input, void* aec_buffer)
 {
-    cy_rslt_t result = CY_RSLT_SUCCESS;
+    ae_rslt_t result = AE_RSLT_SUCCESS;
 
     result = audio_enhancement_feed_input((int16_t*)audio_input, (int16_t*)aec_buffer);
     

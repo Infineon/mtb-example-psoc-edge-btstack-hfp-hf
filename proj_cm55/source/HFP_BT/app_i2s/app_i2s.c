@@ -94,7 +94,7 @@ mtb_hal_i2c_cfg_t i2c_config =
 /* I2S transmit interrupt configurations */
 const cy_stc_sysint_t i2s_isr_txcfg = 
 {
-    .intrSrc = (IRQn_Type) tdm_0_interrupts_tx_0_IRQn,
+    .intrSrc = (IRQn_Type) I2S_TDM_TX_IRQ,
     .intrPriority = I2S_ISR_PRIORITY
 };
 
@@ -133,24 +133,26 @@ static void create_i2s_playback_queue(void);
 *******************************************************************************/
 void app_i2s_init(void)
 {   
-    /* Initialize the MCLK Pin */
+#if !defined(TARGET_APP_KIT_PSE846_EVAL_EPC2)
+    /* Initialize the MCLK Pin (configured by the BSP on KIT_PSE846_EVAL_EPC2) */
    (void)Cy_GPIO_Pin_FastInit(GPIO_PRT21, 3U, CY_GPIO_DM_STRONG_IN_OFF, 0x00U, 
         P21_3_TDM_TDM_TX_MCK0);
+#endif
 
     /* Initialize the I2S interrupt */
     Cy_SysInt_Init(&i2s_isr_txcfg, i2s_tx_interrupt_handler);
 
    /* Initialize the I2S */
-    cy_en_tdm_status_t volatile return_status = Cy_AudioTDM_Init(TDM_STRUCT0, 
-                                            &CYBSP_TDM_CONTROLLER_0_config);
+    cy_en_tdm_status_t volatile return_status =     Cy_AudioTDM_Init(I2S_TDM_STRUCT, 
+                                                &I2S_TDM_CONFIG);
     if (CY_TDM_SUCCESS != return_status)
     {
         CY_ASSERT(ZERO);
     }
 
     /* Clear TX interrupts */
-    Cy_AudioTDM_ClearTxInterrupt(TDM_STRUCT0_TX, CY_TDM_INTR_TX_MASK);
-    Cy_AudioTDM_SetTxInterruptMask(TDM_STRUCT0_TX, CY_TDM_INTR_TX_MASK);
+    Cy_AudioTDM_ClearTxInterrupt(I2S_TDM_TX, CY_TDM_INTR_TX_MASK);
+    Cy_AudioTDM_SetTxInterruptMask(I2S_TDM_TX, CY_TDM_INTR_TX_MASK);
 
     create_i2s_playback_queue();
 }
@@ -250,7 +252,7 @@ void i2s_tx_interrupt_handler(void)
 
     /* Get interrupt status and check for tigger interrupt and errors */
     uint32_t intr_status = 
-    Cy_AudioTDM_GetTxInterruptStatusMasked(TDM_STRUCT0_TX);
+    Cy_AudioTDM_GetTxInterruptStatusMasked(I2S_TDM_TX);
 
     if(CY_TDM_INTR_TX_FIFO_TRIGGER & intr_status)
     {
@@ -276,7 +278,7 @@ void i2s_tx_interrupt_handler(void)
         i2s_tx_ptr = i2s_aec_buffer + (i2s_tx_frame_count * HW_FIFO_SIZE);
         for (uint32_t i = 0; i < HW_FIFO_SIZE; i++)
         {
-            Cy_AudioTDM_WriteTxData(TDM_STRUCT0_TX, (uint32_t) i2s_tx_ptr[i]);
+            Cy_AudioTDM_WriteTxData(I2S_TDM_TX, (uint32_t) i2s_tx_ptr[i]);
         }
 
         i2s_tx_frame_count ++;
@@ -297,7 +299,7 @@ void i2s_tx_interrupt_handler(void)
     }
 
     /* Clear all Tx I2S Interrupt */
-    Cy_AudioTDM_ClearTxInterrupt(TDM_STRUCT0_TX, CY_TDM_INTR_TX_MASK);
+    Cy_AudioTDM_ClearTxInterrupt(I2S_TDM_TX, CY_TDM_INTR_TX_MASK);
 }
  
 /*******************************************************************************
@@ -317,7 +319,7 @@ void app_i2s_disable(void)
 {
     NVIC_DisableIRQ(i2s_isr_txcfg.intrSrc);
 
-    Cy_AudioTDM_DisableTx(TDM_STRUCT0_TX);
+    Cy_AudioTDM_DisableTx(I2S_TDM_TX);
 }
 
 /*******************************************************************************
@@ -336,7 +338,7 @@ void app_i2s_disable(void)
 void app_i2s_activate(void)
 {
     /* Activate and enable I2S TX interrupts */
-    Cy_AudioTDM_ActivateTx(TDM_STRUCT0_TX);
+    Cy_AudioTDM_ActivateTx(I2S_TDM_TX);
 }
 
 /*******************************************************************************
@@ -355,19 +357,19 @@ void app_i2s_activate(void)
 void app_i2s_enable(void)
 {
     /* Clear TX interrupts */
-    Cy_AudioTDM_ClearTxInterrupt(TDM_STRUCT0_TX, CY_TDM_INTR_TX_MASK);
-    Cy_AudioTDM_SetTxInterruptMask(TDM_STRUCT0_TX, CY_TDM_INTR_TX_MASK);
+    Cy_AudioTDM_ClearTxInterrupt(I2S_TDM_TX, CY_TDM_INTR_TX_MASK);
+    Cy_AudioTDM_SetTxInterruptMask(I2S_TDM_TX, CY_TDM_INTR_TX_MASK);
 
     /* Start the I2S TX */                                
-    Cy_AudioTDM_EnableTx(TDM_STRUCT0_TX);
+    Cy_AudioTDM_EnableTx(I2S_TDM_TX);
 
     /* Fill TX FIFO before it is activated with Zeros */
     for(int i = ZERO; i < HW_FIFO_HALF_SIZE / 2; i++)
     {
         /* Write data in FIFO */
-        Cy_AudioTDM_WriteTxData(TDM0_TDM_STRUCT0_TDM_TX_STRUCT, 
+        Cy_AudioTDM_WriteTxData(I2S_TDM_TX, 
             (uint32_t)(zeros_data[i]));
-        Cy_AudioTDM_WriteTxData(TDM0_TDM_STRUCT0_TDM_TX_STRUCT, 
+        Cy_AudioTDM_WriteTxData(I2S_TDM_TX, 
             (uint32_t)(zeros_data[i]));
     }
 
@@ -392,11 +394,11 @@ void app_i2s_deactivate(void)
     /* To clear FIFO there is no direct way so Disable and Enable Tx, FIFO will 
     *be cleared as a side effect 
     */
-    Cy_AudioI2S_DisableTx(TDM_STRUCT0_TX);
-    Cy_AudioI2S_EnableTx(TDM_STRUCT0_TX);
+    Cy_AudioI2S_DisableTx(I2S_TDM_TX);
+    Cy_AudioI2S_EnableTx(I2S_TDM_TX);
     /* Once FIFO is cleared Deacivate and Disable I2S */
-    Cy_AudioTDM_DeActivateTx(TDM_STRUCT0_TX);
-    Cy_AudioI2S_DisableTx(TDM_STRUCT0_TX);
+    Cy_AudioTDM_DeActivateTx(I2S_TDM_TX);
+    Cy_AudioI2S_DisableTx(I2S_TDM_TX);
 }
 
 void writeI2SData(int16_t *decoded_pcm, uint32_t length)
